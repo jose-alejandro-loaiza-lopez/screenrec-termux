@@ -170,8 +170,11 @@ start_rec() {
     echo "$ABITRATE" >"$STATE/abitrate"
     export SDL_VIDEODRIVER=dummy
     export PIDFILE
-    # setsid: desacopla scrcpy de la sesion de Termux para que no lo maten
-    # cuando el comando lanzado por el tile termina
+    # mantener Termux como servicio en primer plano mientras dura la grabacion:
+    # HyperOS/Android mata procesos en cache bajo presion de memoria y, con
+    # ellos, a sus procesos hijos (scrcpy). El wake lock evita ademas que el
+    # CPU se duerma durante grabaciones largas.
+    "${PREFIX}/bin/termux-wake-lock" >/dev/null 2>&1 || true
     setsid "${PREFIX}/bin/bash" -c 'echo $$ >"$PIDFILE"; exec scrcpy "$@"' _ \
         -s "$SERIAL" -N --no-window \
         --record="$file" \
@@ -187,9 +190,24 @@ start_rec() {
     sleep 1.5
     if is_recording; then
         notify recording
+        local spid
+        spid=$(cat "$PIDFILE" 2>/dev/null)
+        # No salir hasta que scrcpy termine: asi la sesion de Termux sigue
+        # activa (en primer plano) y Android no mata el proceso durante la
+        # grabacion. El tile/stop se ejecuta en otra sesion y termina scrcpy.
+        while [ -n "$spid" ] && kill -0 "$spid" 2>/dev/null; do
+            sleep 2
+        done
+        # si scrcpy murio sin pasar por stop_rec, limpiar el estado
+        if [ -f "$PIDFILE" ] && [ "$(cat "$PIDFILE" 2>/dev/null)" = "$spid" ]; then
+            rm -f "$PIDFILE"
+            "${PREFIX}/bin/termux-wake-unlock" >/dev/null 2>&1 || true
+            notify idle
+        fi
         return 0
     else
         rm -f "$PIDFILE"
+        "${PREFIX}/bin/termux-wake-unlock" >/dev/null 2>&1 || true
         notify idle
         return 1
     fi
@@ -246,6 +264,7 @@ stop_rec() {
             fi
         fi
     fi
+    "${PREFIX}/bin/termux-wake-unlock" >/dev/null 2>&1 || true
     return 0
 }
 

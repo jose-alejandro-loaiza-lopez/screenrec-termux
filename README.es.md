@@ -42,8 +42,8 @@ El grabador de pantalla integrado en MIUI/HyperOS (Xiaomi/POCO) puede tener limi
 
 1. El tile envía `com.termux.RUN_COMMAND` a Termux.
 2. `screenrec.sh` ejecuta `ensure_adb()` (connect a `127.0.0.1:$PORT` o al puerto detectado).
-3. Lanza `scrcpy` con `setsid`, `--max-size`, `--min-size-alignment=8` y la fuente de audio elegida (`playback` + `--audio-dup`, `mic`, `voice-performance` o `--no-audio`).
-4. Al detener envía `SIGINT` a scrcpy (flush correcto del archivo).
+3. Lanza `scrcpy` con `setsid`, `--max-size`, `--min-size-alignment=8` y la fuente de audio elegida (`playback` + `--audio-dup`, `mic`, `voice-performance` o `--no-audio`). Mientras graba, la sesión de Termux permanece activa en primer plano y con wake lock (`termux-wake-lock`) para que HyperOS/Android no mate el proceso por presión de memoria.
+4. Al detener envía `SIGINT` a scrcpy (flush correcto del archivo) y libera el wake lock.
 5. Convierte el `.mkv` a `.mp4` con `ffmpeg` (`-c:v copy`, AAC si hay audio, `+faststart`, tag `hvc1` en H.265).
 6. Notifica al MediaStore y envía broadcast `dev.local.screentile.STATE` para actualizar el tile.
 
@@ -337,6 +337,7 @@ Pruebas realizadas en el mismo escenario: gameplay de **Sonolus** (juego gráfic
 - En MIUI/HyperOS el long-press del tile puede abrir el editor de tiles en lugar de Configurar grabación; el icono de app sigue funcionando.
 - Para máxima estabilidad, `screenrec.sh` intenta subir su prioridad con `renice -n -10` al inicio; en Termux normalmente funciona incluso sin root. Si falla por permisos, la grabación continúa con la prioridad heredada.
 - El script usa `--no-window` y `--no-playback` para evitar crear ventana/GUI innecesaria durante la captura y reducir overhead.
+- Durante la grabación `screenrec.sh` mantiene la sesión de Termux en primer plano y un wake lock; al detenerlos se cierran automáticamente. Esto evita que gestores de memoria agresivos como HyperOS maten `com.termux` y con él al proceso hijo `scrcpy` (grabaciones que se cortaban solas a los pocos segundos).
 - El build no depende de Android Studio ni Gradle; usa `javac`, `d8`, `aapt2` y `apksigner`. `build.sh` genera un `ks.jks` de desarrollo si no existe.
 
 ## Archivos fuente principales

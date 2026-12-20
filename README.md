@@ -18,6 +18,7 @@ A Quick Settings tile for Android that records the device screen without root. T
 - Configurable resolution, FPS, codec, video bitrate and audio bitrate.
 - Audio source selection: internal, microphone, both or none.
 - Automatic MKV to MP4 conversion.
+- Keeps Termux in the foreground with a wake lock while recording so aggressive memory managers (e.g. HyperOS) do not kill scrcpy mid-recording.
 - MediaStore notification and cleanup command.
 - Automated build, signing and installation scripts.
 
